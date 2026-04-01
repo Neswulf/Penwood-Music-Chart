@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VF Community Charts — Static Prototype</title>
+    <style>
+      :root {
+        --bg: #090512;
+        --panel: rgba(255, 255, 255, 0.06);
+        --line: rgba(255, 255, 255, 0.16);
+        --text: #f4f4ff;
+        --muted: #a7a5be;
+        --cyan: #00e5ff;
+        --green: #7cff00;
+        --pink: #ff2ba6;
+        --orange: #ff7a18;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: Inter, Segoe UI, Roboto, sans-serif;
+        background:
+          radial-gradient(circle at 10% 0%, rgba(255, 43, 166, 0.15), transparent 30%),
+          radial-gradient(circle at 90% 20%, rgba(0, 229, 255, 0.2), transparent 28%),
+          var(--bg);
+        color: var(--text);
+      }
+      .container { max-width: 1100px; margin: 0 auto; padding: 20px; }
+      .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; backdrop-filter: blur(7px); }
+      .row { display: flex; gap: 12px; align-items: center; }
+      .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+      .hero { padding: 24px; box-shadow: 0 0 28px rgba(0,229,255,.22); }
+      h1, h2, h3 { margin: 0; }
+      h1 { font-size: clamp(1.8rem, 4vw, 2.8rem); }
+      h2 { font-size: 1.25rem; margin-bottom: 10px; }
+      p { color: var(--muted); }
+      .grid { display: grid; gap: 14px; }
+      .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .btn {
+        border: 1px solid transparent;
+        border-radius: 10px;
+        padding: 9px 14px;
+        color: white;
+        cursor: pointer;
+        font-weight: 600;
+        background: linear-gradient(115deg, var(--pink), var(--orange));
+      }
+      .btn-secondary { background: transparent; border-color: rgba(0,229,255,.45); color: var(--cyan); }
+      .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+      .pill {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 7px 11px;
+        color: #d7d6eb;
+        cursor: pointer;
+        background: rgba(0, 0, 0, 0.22);
+      }
+      .pill.active { background: linear-gradient(115deg, var(--pink), var(--orange)); color: white; border-color: transparent; }
+      nav { margin: 14px 0 22px; display: flex; gap: 8px; flex-wrap: wrap; }
+      .tab { border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; color: #ddd; cursor: pointer; }
+      .tab.active { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 14px rgba(0,229,255,.3); }
+      .section { padding: 16px; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,.08); font-size: .95rem; text-align: left; }
+      .rank { color: var(--green); font-weight: 700; }
+      .badge { font-size: .72rem; color: white; border-radius: 999px; padding: 4px 8px; border: 1px solid rgba(255,255,255,.2); }
+      .badge.curated { background: rgba(0,229,255,.15); border-color: rgba(0,229,255,.5); color: var(--cyan); }
+      .badge.promo { background: rgba(255,43,166,.2); border-color: rgba(255,43,166,.6); }
+      .up { color: #5effa9; } .down { color: #ff8d8d; }
+      .small { font-size: .84rem; color: var(--muted); }
+      .hidden { display: none !important; }
+      .card { padding: 14px; }
+      .spotify { color: #7fd68c; text-decoration: none; font-size: .85rem; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; color: #c7d3ff; }
+      .list { display: grid; gap: 10px; }
+      @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <section class="panel hero">
+        <div class="small" style="letter-spacing:.24em;text-transform:uppercase;color:var(--cyan)">Vulcan Forged Charts</div>
+        <h1>VF Community Charts</h1>
+        <p>Spotify-powered charting for VF users. No wallet required for chart participation. Wallet only required for paid boosts and sponsorship slots.</p>
+        <div class="toolbar">
+          <button class="btn" onclick="connectSpotify()">Connect Spotify</button>
+          <button class="btn btn-secondary" onclick="switchTab('charts')">View Charts</button>
+          <button class="btn btn-secondary" onclick="switchTab('promotions')">Promote a Track</button>
+        </div>
+      </section>
+
+      <nav id="tabs"></nav>
+
+      <section id="home" class="panel section tab-panel">
+        <div class="grid grid-2">
+          <div>
+            <h2>Trending Now</h2>
+            <div id="homeTracks"></div>
+          </div>
+          <div>
+            <h2>Top Listeners Today</h2>
+            <div id="homeListeners"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="charts" class="panel section tab-panel hidden">
+        <div class="between"><h2>Track Charts</h2><div id="periodToggleTracks" class="toolbar"></div></div>
+        <p class="small">Track chart = weighted score. First same-track play within 60m = 1.0, repeat after 30–59m = 0.5, under 30m = 0. Curated listens are multiplied by 2x.</p>
+        <div id="trackTable"></div>
+      </section>
+
+      <section id="listeners" class="panel section tab-panel hidden">
+        <div class="between"><h2>Listener Leaderboard</h2><div id="periodToggleListeners" class="toolbar"></div></div>
+        <p class="small">Listener leaderboard = raw valid listens. Under-30m same-track repeats ignored; otherwise each valid play counts as 1.</p>
+        <div id="listenerTable"></div>
+      </section>
+
+      <section id="playlists" class="panel section tab-panel hidden">
+        <h2>VF Official Curated Playlists</h2>
+        <div id="playlistCards" class="list"></div>
+      </section>
+
+      <section id="promotions" class="panel section tab-panel hidden">
+        <div class="between"><h2>Promoted / Recommended</h2><button class="btn" onclick="buySlot()">Buy Recommendation Slot</button></div>
+        <p class="small">Paid influence actions require wallet connection. All paid slots are clearly labeled as promoted.</p>
+        <div id="promotionList" class="list"></div>
+      </section>
+
+      <section id="admin" class="panel section tab-panel hidden">
+        <h2>Admin Tools (Prototype)</h2>
+        <div class="toolbar" style="margin-bottom:10px">
+          <button class="pill" onclick="runIngestionJob()">Run Sync Job</button>
+          <button class="pill" onclick="recalcCharts()">Recalculate Charts</button>
+          <button class="pill" onclick="postDiscord()">Post Discord Summary</button>
+          <button class="pill" onclick="submitSnapshot('hourly')">Submit Hourly Snapshot</button>
+          <button class="pill" onclick="submitSnapshot('daily')">Submit Daily Snapshot</button>
+          <button class="pill" onclick="submitSnapshot('weekly')">Submit Weekly Snapshot</button>
+        </div>
+        <div id="adminLog" class="mono"></div>
+      </section>
+    </div>
+
+    <script>
+      const state = {
+        tab: 'home',
+        trackPeriod: 'today',
+        listenerPeriod: 'today',
+        spotifyConnected: false,
+        walletConnected: false,
+        data: {
+          tracks: {
+            today: [
+              { rank: 1, title: 'Dreams', artist: 'Fleetwood Mac', score: 61.5, movement: 1, curated: true, spotifyUrl: 'https://open.spotify.com' },
+              { rank: 2, title: 'Mr. Brightside', artist: 'The Killers', score: 57.0, movement: -1, curated: false, spotifyUrl: 'https://open.spotify.com' },
+              { rank: 3, title: 'Take On Me', artist: 'a-ha', score: 49.5, movement: 3, curated: true, spotifyUrl: 'https://open.spotify.com' }
+            ],
+            week: [
+              { rank: 1, title: 'Dreams', artist: 'Fleetwood Mac', score: 412.0, movement: 0, curated: true, spotifyUrl: 'https://open.spotify.com' },
+              { rank: 2, title: 'Mr. Brightside', artist: 'The Killers', score: 389.0, movement: -1, curated: false, spotifyUrl: 'https://open.spotify.com' },
+              { rank: 3, title: 'Never Gonna Give You Up', artist: 'Rick Astley', score: 366.0, movement: 2, curated: true, spotifyUrl: 'https://open.spotify.com' }
+            ],
+            month: [
+              { rank: 1, title: 'Dreams', artist: 'Fleetwood Mac', score: 1260, movement: 1, curated: true, spotifyUrl: 'https://open.spotify.com' },
+              { rank: 2, title: 'Never Gonna Give You Up', artist: 'Rick Astley', score: 1199.5, movement: -1, curated: true, spotifyUrl: 'https://open.spotify.com' },
+              { rank: 3, title: 'Mr. Brightside', artist: 'The Killers', score: 1150, movement: 0, curated: false, spotifyUrl: 'https://open.spotify.com' }
+            ],
+            all: [
+              { rank: 1, title: 'Never Gonna Give You Up', artist: 'Rick Astley', score: 4611.5, movement: 0, curated: true, spotifyUrl: 'https://open.spotify.com' },
+              { rank: 2, title: 'Dreams', artist: 'Fleetwood Mac', score: 4598, movement: 0, curated: true, spotifyUrl: 'https://open.spotify.com' },
+              { rank: 3, title: 'Mr. Brightside', artist: 'The Killers', score: 4512.5, movement: 0, curated: false, spotifyUrl: 'https://open.spotify.com' }
+            ]
+          },
+          listeners: {
+            today: [
+              { rank: 1, name: 'MidniteCatzLady', plays: 269, movement: 1 },
+              { rank: 2, name: 'AweSumOne', plays: 221, movement: -1 },
+              { rank: 3, name: 'Neswulf', plays: 175, movement: 2 }
+            ],
+            week: [
+              { rank: 1, name: 'MidniteCatzLady', plays: 1602, movement: 0 },
+              { rank: 2, name: 'AweSumOne', plays: 1550, movement: 1 },
+              { rank: 3, name: 'Neswulf', plays: 1493, movement: -1 }
+            ],
+            month: [
+              { rank: 1, name: 'MidniteCatzLady', plays: 6411, movement: 0 },
+              { rank: 2, name: 'AweSumOne', plays: 6220, movement: 0 },
+              { rank: 3, name: 'Neswulf', plays: 6042, movement: 0 }
+            ],
+            all: [
+              { rank: 1, name: 'MidniteCatzLady', plays: 31690, movement: 0 },
+              { rank: 2, name: 'AweSumOne', plays: 30111, movement: 0 },
+              { rank: 3, name: 'Neswulf', plays: 29912, movement: 0 }
+            ]
+          },
+          playlists: [
+            { title: 'VF Official: Forge the Night', description: 'Synthwave, cyberpop, and chart-ready momentum tracks.', bonus: '2x curated multiplier' },
+            { title: 'VF Official: Neon Arena', description: 'Fast, competitive energy for grinders and ranking pushes.', bonus: '2x curated multiplier' }
+          ],
+          promotions: [
+            { user: 'MidniteCatzLady', text: 'recommends: Dreams', duration: '24h', paid: '100 ELY', type: 'user_recommends' }
+          ],
+          logs: []
+        }
+      };
+
+      const tabs = [
+        ['home', 'Home'],
+        ['charts', 'Charts'],
+        ['listeners', 'Listener Leaderboard'],
+        ['playlists', 'Curated Playlists'],
+        ['promotions', 'Promoted'],
+        ['admin', 'Admin']
+      ];
+
+      function movementChip(v) {
+        if (v > 0) return `<span class="up">▲ +${v}</span>`;
+        if (v < 0) return `<span class="down">▼ ${v}</span>`;
+        return '<span class="small">• flat</span>';
+      }
+
+      function renderTabs() {
+        document.getElementById('tabs').innerHTML = tabs
+          .map(([id, label]) => `<button class="tab ${state.tab === id ? 'active' : ''}" onclick="switchTab('${id}')">${label}</button>`)
+          .join('');
+      }
+
+      function switchTab(tab) {
+        state.tab = tab;
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+        document.getElementById(tab).classList.remove('hidden');
+        renderTabs();
+      }
+
+      function renderPeriodToggle(containerId, active, onPick) {
+        const periods = ['today', 'week', 'month', 'all'];
+        document.getElementById(containerId).innerHTML = periods
+          .map((p) => `<button class="pill ${active === p ? 'active' : ''}" onclick="${onPick}('${p}')">${p === 'all' ? 'all time' : p}</button>`)
+          .join('');
+      }
+
+      function setTrackPeriod(period) {
+        state.trackPeriod = period;
+        renderTrackTable();
+      }
+
+      function setListenerPeriod(period) {
+        state.listenerPeriod = period;
+        renderListenerTable();
+      }
+
+      function renderTrackTable() {
+        renderPeriodToggle('periodToggleTracks', state.trackPeriod, 'setTrackPeriod');
+        const rows = state.data.tracks[state.trackPeriod];
+        document.getElementById('trackTable').innerHTML = `
+          <table>
+            <thead>
+              <tr><th>Rank</th><th>Track</th><th>Score</th><th>Movement</th><th></th></tr>
+            </thead>
+            <tbody>
+              ${rows.map((t) => `
+                <tr>
+                  <td class="rank">#${t.rank}</td>
+                  <td>
+                    <div>${t.title}</div>
+                    <div class="small">${t.artist} ${t.curated ? '<span class="badge curated">VF Official</span>' : ''}</div>
+                  </td>
+                  <td>${t.score.toFixed(1)}</td>
+                  <td>${movementChip(t.movement)}</td>
+                  <td><a class="spotify" href="${t.spotifyUrl}" target="_blank" rel="noopener">Open in Spotify</a></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>`;
+
+        document.getElementById('homeTracks').innerHTML = rows
+          .slice(0, 3)
+          .map((t) => `<div class="panel card between"><div><strong>#${t.rank} ${t.title}</strong><div class="small">${t.artist}</div></div><div>${t.score.toFixed(1)}</div></div>`)
+          .join('');
+      }
+
+      function renderListenerTable() {
+        renderPeriodToggle('periodToggleListeners', state.listenerPeriod, 'setListenerPeriod');
+        const rows = state.data.listeners[state.listenerPeriod];
+        document.getElementById('listenerTable').innerHTML = `
+          <table>
+            <thead><tr><th>Rank</th><th>Listener</th><th>Raw Valid Listens</th><th>Movement</th></tr></thead>
+            <tbody>
+              ${rows.map((u) => `
+                <tr>
+                  <td class="rank">#${u.rank}</td>
+                  <td>${u.name}</td>
+                  <td>${u.plays}</td>
+                  <td>${movementChip(u.movement)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>`;
+
+        document.getElementById('homeListeners').innerHTML = rows
+          .slice(0, 3)
+          .map((u) => `<div class="panel card between"><div><strong>#${u.rank} ${u.name}</strong><div class="small">raw valid listens</div></div><div>${u.plays}</div></div>`)
+          .join('');
+      }
+
+      function renderPlaylists() {
+        document.getElementById('playlistCards').innerHTML = state.data.playlists.map((p) => `
+          <article class="panel card">
+            <div class="between"><strong>${p.title}</strong><span class="badge curated">VF Official</span></div>
+            <p>${p.description}</p>
+            <div class="small">Bonus: ${p.bonus}</div>
+            <button class="pill" style="margin-top:8px">Open in Spotify</button>
+          </article>`).join('');
+      }
+
+      function renderPromotions() {
+        document.getElementById('promotionList').innerHTML = state.data.promotions.map((p) => `
+          <article class="panel card">
+            <div class="between"><span class="badge promo">Promoted</span><span class="small">${p.duration} slot</span></div>
+            <h3 style="margin:8px 0 4px">${p.user} ${p.text}</h3>
+            <div class="small">Paid: ${p.paid} • ${p.type}</div>
+          </article>`).join('');
+      }
+
+      function logAdmin(line) {
+        state.data.logs.unshift(`[${new Date().toLocaleTimeString()}] ${line}`);
+        state.data.logs = state.data.logs.slice(0, 12);
+        document.getElementById('adminLog').innerHTML = state.data.logs.map((l) => `<div>${l}</div>`).join('');
+      }
+
+      function connectSpotify() {
+        state.spotifyConnected = true;
+        logAdmin('Spotify account connected (prototype placeholder).');
+        alert('Spotify connected for chart participation (prototype).');
+      }
+
+      function connectWallet() {
+        state.walletConnected = true;
+        logAdmin('Wallet connected for paid promotion actions.');
+      }
+
+      function buySlot() {
+        if (!state.walletConnected) {
+          connectWallet();
+          alert('Wallet connection required for paid slot. Wallet now connected in prototype mode.');
+        }
+        const buyer = prompt('Display name for recommendation slot:', 'VFUser');
+        const track = prompt('Track to recommend:', 'Blinding Lights');
+        if (!buyer || !track) return;
+        state.data.promotions.unshift({ user: buyer, text: `recommends: ${track}`, duration: '24h', paid: '100 ELY', type: 'user_recommends' });
+        renderPromotions();
+        logAdmin(`Promotion purchased by ${buyer} for track: ${track}.`);
+      }
+
+      function classifyRepeat(minutesSincePrevious) {
+        if (minutesSincePrevious === null || minutesSincePrevious >= 60) return 'first_in_hour';
+        if (minutesSincePrevious >= 30) return 'repeat_30_59';
+        return 'repeat_0_29';
+      }
+
+      function trackScore(minutesSincePrevious, isCurated) {
+        const bucket = classifyRepeat(minutesSincePrevious);
+        let base = 0;
+        if (bucket === 'first_in_hour') base = 1.0;
+        else if (bucket === 'repeat_30_59') base = 0.5;
+        return base > 0 && isCurated ? base * 2.0 : base;
+      }
+
+      function listenerCount(minutesSincePrevious) {
+        return classifyRepeat(minutesSincePrevious) === 'repeat_0_29' ? 0 : 1;
+      }
+
+      function runIngestionJob() {
+        const mins = Math.floor(Math.random() * 75);
+        const score = trackScore(mins, true);
+        const listens = listenerCount(mins);
+        logAdmin(`Ingestion ran. Example event: previous=${mins}m, track_score=${score.toFixed(1)}, listener_count=${listens}.`);
+      }
+
+      function recalcCharts() {
+        logAdmin('Chart recalculation triggered for trending/today/week/month/all-time views.');
+      }
+
+      function postDiscord() {
+        logAdmin('Discord webhook post queued: weekly chart + top listeners + CTA.');
+      }
+
+      function submitSnapshot(type) {
+        const hash = [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, '0')).join('');
+        logAdmin(`${type.toUpperCase()} snapshot submitted on-chain. payload_hash=0x${hash}`);
+      }
+
+      function boot() {
+        renderTabs();
+        renderTrackTable();
+        renderListenerTable();
+        renderPlaylists();
+        renderPromotions();
+        logAdmin('Prototype initialized. Hourly/daily/weekly jobs ready to trigger manually.');
+      }
+
+      boot();
+    </script>
+  </body>
+</html>
